@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import type { Candidate } from '../data/types'
 import { HeatmapGrid, streak } from './HeatmapGrid'
-import { track } from './TelemetryDrawer'
+import { track } from '../track'
 
 // Variant: all accounts merged; pills filter the grid to chosen accounts.
 export function UnifiedProfile({ name, candidate, onRemove }: { name: string; candidate: Candidate; onRemove?: (id: string) => void }) {

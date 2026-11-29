@@ -31,7 +31,7 @@ Without `VITE_FLAGSMITH_ENV_KEY` the app runs and shows the unified layout (only
 
 **Setup in Flagsmith Cloud.** Enable the Managed Warehouse; create the flag and the two metrics above; create the experiment on the flag with `Profile Engagement Rate` as primary, 100% of visitors, and start it. Put the client key in `VITE_FLAGSMITH_ENV_KEY` (also set it in Vercel and redeploy, since Vite bakes it into the build).
 
-**Traffic.** Real visitors get bucketed by an anonymous id kept in localStorage ("Simulate new visitor" resets it, and the telemetry drawer shows the id, variant and events). To add volume, run the simulator:
+**Traffic.** Real visitors get bucketed by an anonymous id kept in localStorage ("Simulate new visitor" resets it, and a badge in the header shows the assigned layout). To add volume, run the simulator:
 
 ```bash
 FLAGSMITH_SERVER_KEY=... npm run simulate

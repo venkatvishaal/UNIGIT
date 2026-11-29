@@ -5,7 +5,7 @@ import type { Candidate } from './data/types'
 import { useRecruiterId, getRecruiterId } from './hooks/useRecruiterId'
 import { FragmentedProfile } from './components/FragmentedProfile'
 import { UnifiedProfile } from './components/UnifiedProfile'
-import { TelemetryDrawer, logEvent, resetTracked, track } from './components/TelemetryDrawer'
+import { resetTracked, track } from './track'
 import { AccountFetcherModal, fetchCandidate } from './components/AccountFetcherModal'
 import { LAST_KEY, NAME_RE, loadProfile, ownsProfile, saveProfile } from './profileStore'
 
@@ -19,7 +19,7 @@ const nameFromUrl = () => {
 }
 const writeUrl = (name: string) => history.replaceState(null, '', name ? `/${name}` : '/')
 
-function Shell({ variant, id, reset }: { variant: string | null; id: string; reset: () => void }) {
+function Shell({ variant, reset }: { variant: string | null; reset: () => void }) {
   const [profile, setProfile] = useState(() => nameFromUrl() || localStorage.getItem(LAST_KEY) || '')
   const [accounts, setAccounts] = useState<string[]>([])
   const [candidate, setCandidate] = useState<Candidate | null>(null)
@@ -29,7 +29,6 @@ function Shell({ variant, id, reset }: { variant: string | null; id: string; res
   const [copied, setCopied] = useState(false)
   const canEdit = !profile || ownsProfile(profile)
 
-  useEffect(() => { logEvent(`flag ${FLAG} evaluated → ${variant ?? 'default'}`) }, [variant, id])
   // Load the profile named in the URL (or the last one used on this browser).
   useEffect(() => {
     if (!profile) return
@@ -55,14 +54,23 @@ function Shell({ variant, id, reset }: { variant: string | null; id: string; res
     }
   }
 
-  const btn = 'rounded-md px-3 py-1.5 font-medium'
+  const btn = 'rounded-md px-3 py-1.5 font-medium whitespace-nowrap'
   return (
     <>
       <header className="sticky top-0 z-10 border-b border-[#30363d] bg-[#010409]/90 backdrop-blur">
-        <div className="max-w-5xl mx-auto px-6 h-14 flex items-center gap-4">
+        <div className="max-w-5xl mx-auto px-6 min-h-14 py-2 flex flex-wrap items-center gap-x-4 gap-y-2">
           <span className="flex items-center gap-2 font-semibold text-lg"><span className="w-3 h-3 rounded-[3px] bg-[#39d353]" />UniGit</span>
-          <div className="ml-auto flex items-center gap-4 text-sm">
-            {ENV_KEY && <button className="text-[#8b949e] hover:text-white" onClick={() => { resetTracked(); reset() }}>Simulate new visitor</button>}
+          <div className="ml-auto flex flex-wrap items-center gap-3 text-sm">
+            {ENV_KEY && (
+              <>
+                <span className={`rounded-full border px-2.5 py-1 text-xs whitespace-nowrap ${variant === 'unified_heatmap' ? 'border-[#238636] bg-[#238636]/15 text-[#7ee787]' : 'border-[#30363d] text-[#8b949e]'}`} title="Layout Flagsmith assigned to this visitor">
+                  {variant === 'unified_heatmap' ? 'Unified layout' : variant ? 'Control layout' : 'Assigning…'}
+                </span>
+                <button className={`${btn} border border-[#30363d] text-[#e6edf3] hover:bg-[#161b22]`} title="Get a new anonymous ID and be assigned a layout again" onClick={() => { resetTracked(); reset() }}>
+                  ↻ Simulate new visitor
+                </button>
+              </>
+            )}
             {candidate && (
               <button className={`${btn} border border-[#30363d] text-[#e6edf3] hover:bg-[#161b22]`} onClick={() => { track('link_copied'); navigator.clipboard.writeText(location.href); setCopied(true); setTimeout(() => setCopied(false), 1500) }}>
                 {copied ? 'Link copied ✓' : 'Copy profile link'}
@@ -96,23 +104,22 @@ function Shell({ variant, id, reset }: { variant: string | null; id: string; res
           onClose={() => setFetching(false)}
         />
       )}
-      {ENV_KEY && <TelemetryDrawer id={id} variant={variant} />}
     </>
   )
 }
 
 // useExperiment logs the exposure and returns the flag in one step.
-function WithFlag({ id, reset }: { id: string; reset: () => void }) {
+function WithFlag({ reset }: { reset: () => void }) {
   const flag = useExperiment(FLAG)
-  return <Shell variant={flag?.value != null ? String(flag.value) : null} id={id} reset={reset} />
+  return <Shell variant={flag?.value != null ? String(flag.value) : null} reset={reset} />
 }
 
 export default function App() {
-  const { id, reset } = useRecruiterId()
-  if (!ENV_KEY) return <Shell variant={null} id={id} reset={reset} />
+  const { reset } = useRecruiterId()
+  if (!ENV_KEY) return <Shell variant={null} reset={reset} />
   return (
     <FlagsmithProvider flagsmith={flagsmith} options={{ environmentID: ENV_KEY, identity: getRecruiterId(), enableEvents: true }}>
-      <WithFlag id={id} reset={reset} />
+      <WithFlag reset={reset} />
     </FlagsmithProvider>
   )
 }
