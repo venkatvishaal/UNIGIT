@@ -43,6 +43,9 @@ function Shell({ variant, reset }: { variant: string | null; reset: () => void }
       .finally(() => setLoading(false))
   }, [])
 
+  // Leave this profile and return to the create screen. The edit key stays, so opening the profile link again allows editing.
+  const logout = () => { localStorage.removeItem(LAST_KEY); location.assign('/') }
+
   const remove = async (acct: string) => {
     const left = accounts.filter((a) => a !== acct)
     try {
@@ -77,6 +80,7 @@ function Shell({ variant, reset }: { variant: string | null; reset: () => void }
               </button>
             )}
             {canEdit && <button className={`${btn} bg-[#238636] hover:bg-[#2ea043] text-white`} onClick={() => setFetching(true)}>+ Add account</button>}
+            {candidate && canEdit && <button className={`${btn} border border-[#30363d] text-[#e6edf3] hover:bg-[#161b22]`} onClick={logout}>Log out</button>}
           </div>
         </div>
       </header>
