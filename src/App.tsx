@@ -9,7 +9,7 @@ import { track } from './track'
 import { AccountFetcherModal, fetchCandidate } from './components/AccountFetcherModal'
 import { LAST_KEY, NAME_RE, claimEditKey, loadProfile, ownsProfile, saveProfile } from './profileStore'
 
-const FLAG = 'profile_view_exp'
+const FLAG = 'github_profile_layout_exp'
 const ENV_KEY = import.meta.env.VITE_FLAGSMITH_ENV_KEY as string | undefined
 
 // The profile is the URL path: /<profile-name>. Opening it loads that profile's accounts.
@@ -19,12 +19,12 @@ const nameFromUrl = () => {
 }
 const writeUrl = (name: string) => history.replaceState(null, '', name ? `/${name}` : '/')
 
-// Flagsmith arms: account_1..account_4 show one account alone, unified_heatmap (or no flag) shows the merge.
-// Returns the account index to show alone, or null for the merged view. shortcut: with fewer than 4 accounts the
-// extra arms wrap around (account_3 on 2 accounts shows account 1); upgrade by making arms per account count.
+// Flagsmith decides single-account vs merged (unified_heatmap). For a single-account visitor, which of the N accounts
+// is shown comes from their anonymous id, so every account gets an even share for any N. Returns that account's
+// index, or null for the merged view.
 function single(merged: boolean, variant: string | null, n: number): number | null {
-  const m = merged || !variant ? null : /^account_(\d+)$/.exec(variant)
-  return m ? (Number(m[1]) - 1) % n : null
+  if (merged || !variant || variant === 'unified_heatmap') return null
+  return [...getRecruiterId()].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7) % n
 }
 
 function Shell({ variant }: { variant: string | null }) {

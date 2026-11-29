@@ -16,9 +16,9 @@ Without `VITE_FLAGSMITH_ENV_KEY` the app runs and shows the merged view with no 
 
 ## The experiment (Toggle Wars, Track 01)
 
-**Hypothesis.** Visitors engage more with the merged heatmap of all of a developer's GitHub accounts than with any single account's heatmap on its own. Engagement is hovering a day or filtering by account, which happens early in a visit.
+**Hypothesis.** Visitors engage more with the merged heatmap of all of a developer's GitHub accounts than with a single account's heatmap on its own. Engagement is hovering a day or filtering by account, which happens early in a visit.
 
-**Flag.** `profile_view_exp`, multivariate, five equal arms: `account_1` (control: the first account alone, like a normal GitHub profile), `account_2`, `account_3`, `account_4` (that account alone) and `unified_heatmap` (all accounts merged). The app picks the view with `useExperiment`, which records the exposure. With fewer than four accounts the extra arms wrap around (e.g. `account_3` on a two-account profile shows account 1); that is a known shortcut. "Simulate new visitor" previews the merged view and "Back to my profile" returns to the assigned one. Flagsmith's winner can then be rolled out through the same flag.
+**Flag.** `github_profile_layout_exp`, multivariate, two 50/50 arms: control (the flag's own value, e.g. `control`) shows one account alone like a normal GitHub profile, and `unified_heatmap` (with a key, or no exposures are recorded) shows all accounts merged. It works for any number of accounts: a control visitor is shown one account chosen from their anonymous id, so every account gets an even share. Flagsmith compares single-account against merged; it does not rank the individual accounts against each other. The app picks the view with `useExperiment`, which records the exposure. "Simulate new visitor" previews the merged view and "Back to my profile" returns to the assigned one. The winner can be rolled out through the same flag.
 
 **Metrics** (case-sensitive event names):
 
