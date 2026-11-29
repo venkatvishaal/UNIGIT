@@ -54,11 +54,11 @@ You choose a profile name when you create your profile; your link is then `/<nam
 
 ## Backend
 
-- **`api/contributions.ts`** (Vercel function): `GET /api/contributions?user=<name>` reads GitHub's official GraphQL API with a server-side `GITHUB_TOKEN` and returns the last year of daily counts. Vercel's edge caches each username for an hour (`s-maxage=3600`), so page loads are fast and GitHub is rarely called, even with many viewers. Errors are not cached.
+- **`api/contributions.ts`** (Vercel function): `GET /api/contributions?user=<name>` returns the last year of daily counts. It reads the same public calendar fragment github.com serves for a profile, so counts match the profile page exactly, including private contributions the owner chose to show ("Include private contributions on my profile"). If GitHub's markup changes and parsing fails, it falls back to GitHub's GraphQL API when `GITHUB_TOKEN` is set. Vercel's edge caches each username for an hour (`s-maxage=3600`), so page loads are fast and GitHub is rarely called. Errors are not cached.
 - **Supabase**: profile names and account lists (`supabase/schema.sql`).
 - **Flagsmith**: the experiment.
 
-Set `GITHUB_TOKEN` in Vercel (a GitHub token with no scopes is enough for public data; never prefix it with `VITE_`) and redeploy. Counts include private contributions only when an account has "Include private contributions on my profile" turned on. Dates follow GitHub's UTC calendar.
+`GITHUB_TOKEN` is optional (fallback only; a token with no scopes is enough; never prefix it with `VITE_`). Dates follow GitHub's logged-out (UTC) calendar.
 
 Local `npm run dev` does not run functions, so it falls back to an unofficial public API (`github-contributions-api.jogruber.de`) that may lag GitHub. Use `npx vercel dev` to run the real backend locally.
 
