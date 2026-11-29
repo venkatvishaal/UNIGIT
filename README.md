@@ -52,7 +52,15 @@ You choose a profile name when you create your profile; your link is then `/<nam
 - **With Supabase** (recommended, needed for links to work on other machines): create a project, run `supabase/schema.sql` in the SQL editor, then set `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` in `.env`. The table is locked; the browser can only call `get_profile` and `save_profile`.
 - **Without Supabase**: profiles are stored in this browser's localStorage only, so the link works only on your own machine.
 
-Contributions come from the last year of public contribution calendars (include private counts in each account's GitHub profile settings), fetched via an unofficial public API (`github-contributions-api.jogruber.de`), which caches and may lag GitHub or rate-limit. Dates follow GitHub's logged-out (UTC) view.
+## Backend
+
+- **`api/contributions.ts`** (Vercel function): `GET /api/contributions?user=<name>` reads GitHub's official GraphQL API with a server-side `GITHUB_TOKEN` and returns the last year of daily counts. Vercel's edge caches each username for an hour (`s-maxage=3600`), so page loads are fast and GitHub is rarely called, even with many viewers. Errors are not cached.
+- **Supabase**: profile names and account lists (`supabase/schema.sql`).
+- **Flagsmith**: the experiment.
+
+Set `GITHUB_TOKEN` in Vercel (a GitHub token with no scopes is enough for public data; never prefix it with `VITE_`) and redeploy. Counts include private contributions only when an account has "Include private contributions on my profile" turned on. Dates follow GitHub's UTC calendar.
+
+Local `npm run dev` does not run functions, so it falls back to an unofficial public API (`github-contributions-api.jogruber.de`) that may lag GitHub. Use `npx vercel dev` to run the real backend locally.
 
 ## Roadmap
 

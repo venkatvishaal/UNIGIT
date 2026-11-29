@@ -16,12 +16,22 @@ export function parseLinks(text: string) {
   return { names, bad: tokens.filter((t) => !LINK.test(t)) }
 }
 
+// Prefer our own cached API (/api/contributions). shortcut: without it (local `npm run dev` has no functions)
+// fall back to an unofficial public API that caches and may lag GitHub; use `vercel dev` to run the real one locally.
+async function calendar(u: string): Promise<{ date: string; count: number }[]> {
+  const r = await fetch('/api/contributions?user=' + encodeURIComponent(u)).catch(() => null)
+  if (r?.headers.get('content-type')?.includes('json')) {
+    const body = await r.json()
+    if (!r.ok) throw new Error(`@${u}: ${body.error ?? 'could not load'}`)
+    return body.contributions
+  }
+  const t = await fetch(API + encodeURIComponent(u) + '?y=last')
+  if (!t.ok) throw new Error(`@${u}: not found or rate limited`)
+  return (await t.json()).contributions
+}
+
 export async function fetchCandidate(names: string[]): Promise<Candidate> {
-  const results = await Promise.all(names.map(async (u) => {
-    const r = await fetch(API + encodeURIComponent(u) + '?y=last')
-    if (!r.ok) throw new Error(`@${u}: not found or rate limited`)
-    return [u, ((await r.json()) as { contributions: { date: string; count: number }[] }).contributions] as const
-  }))
+  const results = await Promise.all(names.map(async (u) => [u, await calendar(u)] as const))
   const byDate = new Map<string, Day>()
   for (const [u, contributions] of results) {
     for (const c of contributions) {
