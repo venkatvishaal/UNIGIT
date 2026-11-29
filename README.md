@@ -12,13 +12,13 @@ cp .env.example .env   # optional: Supabase and Flagsmith keys
 npm run dev
 ```
 
-Without `VITE_FLAGSMITH_ENV_KEY` the app runs and shows the unified layout (only an explicit `fragmented_profile` flag value shows the single-account layout).
+Without `VITE_FLAGSMITH_ENV_KEY` the app runs and shows the merged view with no experiment.
 
 ## The experiment (Toggle Wars, Track 01)
 
-**Hypothesis.** Showing visitors a profile whose heatmap merges all of a developer's GitHub accounts (`unified_heatmap`) will make more of them engage with the contribution graph than showing a single account's sparse graph with links to the others (`fragmented_profile`). Engagement is hovering a day or filtering by account, which happens early in a visit.
+**Hypothesis.** Visitors engage more with the merged heatmap of all of a developer's GitHub accounts than with any single account's heatmap on its own. Engagement is hovering a day or filtering by account, which happens early in a visit.
 
-**Flag.** `github_profile_layout_exp`, multivariate, 50/50: control (the flag's own value, e.g. `control`) shows the single-account layout, variation `unified_heatmap` (with a key, or no exposures are recorded) shows the merged one. The app picks the layout with `useExperiment`, which records the exposure.
+**Flag.** `profile_view_exp`, multivariate, five equal arms: `account_1` (control: the first account alone, like a normal GitHub profile), `account_2`, `account_3`, `account_4` (that account alone) and `unified_heatmap` (all accounts merged). The app picks the view with `useExperiment`, which records the exposure. With fewer than four accounts the extra arms wrap around (e.g. `account_3` on a two-account profile shows account 1); that is a known shortcut. "Simulate new visitor" previews the merged view and "Back to my profile" returns to the assigned one. Flagsmith's winner can then be rolled out through the same flag.
 
 **Metrics** (case-sensitive event names):
 
@@ -29,7 +29,7 @@ Without `VITE_FLAGSMITH_ENV_KEY` the app runs and shows the unified layout (only
 
 `profile_engaged` fires once per visit, on the first heatmap hover or account-pill click. `link_copied` fires when "Copy profile link" is clicked.
 
-**Setup in Flagsmith Cloud.** Enable the Managed Warehouse; create the flag and the two metrics above; create the experiment on the flag with `Profile Engagement Rate` as primary, 100% of visitors, and start it. Put the client key in `VITE_FLAGSMITH_ENV_KEY` (also set it in Vercel and redeploy, since Vite bakes it into the build).
+**Setup in Flagsmith Cloud.** Enable the Managed Warehouse; create the multivariate flag (every variation needs a key) and the two metrics above; create the experiment on the flag with `Profile Engagement Rate` as primary, 100% of visitors, and start it. Put the client key in `VITE_FLAGSMITH_ENV_KEY` (also set it in Vercel and redeploy, since Vite bakes it into the build).
 
 **Traffic.** Real visitors get bucketed by an anonymous id kept in localStorage ("Simulate new visitor" resets it, and a badge in the header shows the assigned layout). To add volume, run the simulator:
 

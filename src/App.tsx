@@ -2,14 +2,14 @@ import { useEffect, useState } from 'react'
 import flagsmith from '@flagsmith/flagsmith'
 import { FlagsmithProvider, useExperiment } from '@flagsmith/flagsmith/react'
 import type { Candidate } from './data/types'
-import { useRecruiterId, getRecruiterId } from './hooks/useRecruiterId'
+import { getRecruiterId } from './hooks/useRecruiterId'
 import { FragmentedProfile } from './components/FragmentedProfile'
 import { UnifiedProfile } from './components/UnifiedProfile'
-import { pauseTracking, resetTracked, track } from './track'
+import { track } from './track'
 import { AccountFetcherModal, fetchCandidate } from './components/AccountFetcherModal'
-import { LAST_KEY, NAME_RE, loadProfile, ownsProfile, saveProfile } from './profileStore'
+import { LAST_KEY, NAME_RE, claimEditKey, loadProfile, ownsProfile, saveProfile } from './profileStore'
 
-const FLAG = 'github_profile_layout_exp'
+const FLAG = 'profile_view_exp'
 const ENV_KEY = import.meta.env.VITE_FLAGSMITH_ENV_KEY as string | undefined
 
 // The profile is the URL path: /<profile-name>. Opening it loads that profile's accounts.
@@ -19,8 +19,20 @@ const nameFromUrl = () => {
 }
 const writeUrl = (name: string) => history.replaceState(null, '', name ? `/${name}` : '/')
 
-function Shell({ variant, reset, restore }: { variant: string | null; reset: () => void; restore: (id: string) => void }) {
-  const [profile, setProfile] = useState(() => nameFromUrl() || localStorage.getItem(LAST_KEY) || '')
+// Flagsmith arms: account_1..account_4 show one account alone, unified_heatmap (or no flag) shows the merge.
+// Returns the account index to show alone, or null for the merged view. shortcut: with fewer than 4 accounts the
+// extra arms wrap around (account_3 on 2 accounts shows account 1); upgrade by making arms per account count.
+function single(merged: boolean, variant: string | null, n: number): number | null {
+  const m = merged || !variant ? null : /^account_(\d+)$/.exec(variant)
+  return m ? (Number(m[1]) - 1) % n : null
+}
+
+function Shell({ variant }: { variant: string | null }) {
+  const [profile, setProfile] = useState(() => {
+    const name = nameFromUrl() || localStorage.getItem(LAST_KEY) || ''
+    if (name && name === nameFromUrl()) claimEditKey(name) // arriving via an owner's edit link
+    return name
+  })
   const [accounts, setAccounts] = useState<string[]>([])
   const [candidate, setCandidate] = useState<Candidate | null>(null)
   const [loading, setLoading] = useState(!!profile)
@@ -28,11 +40,8 @@ function Shell({ variant, reset, restore }: { variant: string | null; reset: () 
   const [error, setError] = useState('')
   const [copied, setCopied] = useState(false)
   const canEdit = !profile || ownsProfile(profile)
-  // "Simulate new visitor" switches the owner into visitor mode (real assignment, counted) until reload.
-  const [simulating, setSimulating] = useState(false)
-  const [originalId] = useState(getRecruiterId) // the id to return to after simulating
-  const isOwner = !!profile && canEdit && !simulating
-  useEffect(() => pauseTracking(isOwner), [isOwner])
+  // Default view is the layout Flagsmith assigned; "Simulate new visitor" previews the fully merged heatmap instead.
+  const [merged, setMerged] = useState(false)
 
   // Load the profile named in the URL (or the last one used on this browser).
   useEffect(() => {
@@ -69,15 +78,16 @@ function Shell({ variant, reset, restore }: { variant: string | null; reset: () 
         <div className="max-w-5xl mx-auto px-6 min-h-14 py-2 flex flex-wrap items-center gap-x-4 gap-y-2">
           <span className="flex items-center gap-2 font-semibold text-lg"><span className="w-3 h-3 rounded-[3px] bg-[#39d353]" />UniGit</span>
           <div className="ml-auto flex flex-wrap items-center gap-3 text-sm">
-            {ENV_KEY && simulating && (
-              <button className={`${btn} border border-[#238636] text-[#7ee787] hover:bg-[#238636]/15`} onClick={() => { setSimulating(false); resetTracked(); restore(originalId) }}>
-                {canEdit ? '← Back to my profile' : '← Back to my layout'}
-              </button>
-            )}
-            {ENV_KEY && (
-              <button className={`${btn} border border-[#30363d] text-[#e6edf3] hover:bg-[#161b22]`} title="Get a new anonymous ID and be assigned a layout again" onClick={() => { setSimulating(true); resetTracked(); reset() }}>
-                ↻ Simulate new visitor
-              </button>
+            {ENV_KEY && candidate && (
+              merged ? (
+                <button className={`${btn} border border-[#238636] text-[#7ee787] hover:bg-[#238636]/15`} onClick={() => setMerged(false)}>
+                  ← Back to my profile
+                </button>
+              ) : (
+                <button className={`${btn} border border-[#30363d] text-[#e6edf3] hover:bg-[#161b22]`} onClick={() => setMerged(true)}>
+                  ↻ Simulate new visitor
+                </button>
+              )
             )}
             {candidate && (
               <button className={`${btn} border border-[#30363d] text-[#e6edf3] hover:bg-[#161b22]`} onClick={() => { track('link_copied'); navigator.clipboard.writeText(location.href); setCopied(true); setTimeout(() => setCopied(false), 1500) }}>
@@ -99,10 +109,10 @@ function Shell({ variant, reset, restore }: { variant: string | null; reset: () 
             <p className="mt-2 text-[#8b949e]">Choose a profile name and add your GitHub profile links to merge every account into one contribution graph.</p>
             <button className={`mt-6 ${btn} bg-[#238636] hover:bg-[#2ea043] text-white`} onClick={() => { setError(''); setFetching(true) }}>Create your profile</button>
           </div>
-        ) : isOwner || variant === null || variant === 'unified_heatmap' ? (
+        ) : single(merged, variant, candidate.accounts.length) === null ? (
           <UnifiedProfile key={accounts.join()} name={profile} candidate={candidate} onRemove={canEdit && accounts.length > 1 ? remove : undefined} />
         ) : (
-          <FragmentedProfile candidate={candidate} />
+          <FragmentedProfile candidate={candidate} index={single(merged, variant, candidate.accounts.length)!} />
         )}
       </main>
       {fetching && (
@@ -118,17 +128,16 @@ function Shell({ variant, reset, restore }: { variant: string | null; reset: () 
 }
 
 // useExperiment logs the exposure and returns the flag in one step.
-function WithFlag({ reset, restore }: { reset: () => void; restore: (id: string) => void }) {
+function WithFlag() {
   const flag = useExperiment(FLAG)
-  return <Shell variant={flag?.value != null ? String(flag.value) : null} reset={reset} restore={restore} />
+  return <Shell variant={flag?.value != null ? String(flag.value) : null} />
 }
 
 export default function App() {
-  const { reset, restore } = useRecruiterId()
-  if (!ENV_KEY) return <Shell variant={null} reset={reset} restore={restore} />
+  if (!ENV_KEY) return <Shell variant={null} />
   return (
     <FlagsmithProvider flagsmith={flagsmith} options={{ environmentID: ENV_KEY, identity: getRecruiterId(), enableEvents: true }}>
-      <WithFlag reset={reset} restore={restore} />
+      <WithFlag />
     </FlagsmithProvider>
   )
 }

@@ -1,9 +1,10 @@
 import type { Candidate } from '../data/types'
 import { HeatmapGrid, streak } from './HeatmapGrid'
 
-// Control: only the first account's activity is shown; the rest are plain links.
-export function FragmentedProfile({ candidate }: { candidate: Candidate }) {
-  const [main, ...others] = candidate.accounts
+// Shows one account's activity (accounts[index]); the rest are plain links.
+export function FragmentedProfile({ candidate, index = 0 }: { candidate: Candidate; index?: number }) {
+  const main = candidate.accounts[index]
+  const others = candidate.accounts.filter((_, i) => i !== index)
   const days = candidate.days.map((d) => ({ ...d, counts: main.id in d.counts ? { [main.id]: d.counts[main.id] } : {} }))
   return (
     <div className="flex gap-6">

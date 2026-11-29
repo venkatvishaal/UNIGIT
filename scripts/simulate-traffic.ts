@@ -1,11 +1,16 @@
 import { Flagsmith } from '@flagsmith/nodejs'
 
-const FLAG = 'github_profile_layout_exp'
+const FLAG = 'profile_view_exp'
 const N = 600
 
-// Hardcoded engagement model: it exercises the pipeline, it is not real visitor data.
-const CONTROL = { engaged: 0.25, copied: 0.04 }
-const VARIATION = { engaged: 0.45, copied: 0.09 }
+// Hardcoded engagement model per arm: it exercises the pipeline, it is not real visitor data.
+const RATES: Record<string, { engaged: number; copied: number }> = {
+  account_1: { engaged: 0.25, copied: 0.04 },
+  account_2: { engaged: 0.28, copied: 0.05 },
+  account_3: { engaged: 0.3, copied: 0.05 },
+  account_4: { engaged: 0.22, copied: 0.04 },
+  unified_heatmap: { engaged: 0.45, copied: 0.09 },
+}
 
 async function main() {
   const key = process.env.FLAGSMITH_SERVER_KEY
@@ -18,8 +23,7 @@ async function main() {
       const flag = await flagsmith.getExperimentFlag(FLAG, id) // records the exposure
       const variant = String(flag.value)
       seen[variant] = (seen[variant] ?? 0) + 1
-      // Any value other than the variation's is the control (its value is whatever the flag's own value is).
-      const r = variant === 'unified_heatmap' ? VARIATION : CONTROL
+      const r = RATES[variant] ?? RATES.account_1
       const engaged = Math.random() < r.engaged
       if (engaged) flagsmith.trackEvent('profile_engaged', { identifier: id })
       // Copying the link only happens after engaging, like in the app.
