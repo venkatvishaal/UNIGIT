@@ -65,14 +65,9 @@ function Shell({ variant, reset }: { variant: string | null; reset: () => void }
           <span className="flex items-center gap-2 font-semibold text-lg"><span className="w-3 h-3 rounded-[3px] bg-[#39d353]" />UniGit</span>
           <div className="ml-auto flex flex-wrap items-center gap-3 text-sm">
             {ENV_KEY && (
-              <>
-                <span className={`rounded-full border px-2.5 py-1 text-xs whitespace-nowrap ${variant === 'unified_heatmap' ? 'border-[#238636] bg-[#238636]/15 text-[#7ee787]' : 'border-[#30363d] text-[#8b949e]'}`} title="Layout Flagsmith assigned to this visitor">
-                  {variant === 'unified_heatmap' ? 'Unified layout' : variant ? 'Control layout' : 'Assigning…'}
-                </span>
-                <button className={`${btn} border border-[#30363d] text-[#e6edf3] hover:bg-[#161b22]`} title="Get a new anonymous ID and be assigned a layout again" onClick={() => { resetTracked(); reset() }}>
-                  ↻ Simulate new visitor
-                </button>
-              </>
+              <button className={`${btn} border border-[#30363d] text-[#e6edf3] hover:bg-[#161b22]`} title="Get a new anonymous ID and be assigned a layout again" onClick={() => { resetTracked(); reset() }}>
+                ↻ Simulate new visitor
+              </button>
             )}
             {candidate && (
               <button className={`${btn} border border-[#30363d] text-[#e6edf3] hover:bg-[#161b22]`} onClick={() => { track('link_copied'); navigator.clipboard.writeText(location.href); setCopied(true); setTimeout(() => setCopied(false), 1500) }}>
