@@ -13,12 +13,12 @@ export function getRecruiterId(): string {
 }
 
 export function useRecruiterId() {
-  const [id, setId] = useState(getRecruiterId)
-  const reset = async () => {
-    const next = crypto.randomUUID()
+  const [, setId] = useState(getRecruiterId)
+  // Switch to a given anonymous id (or a new one) and re-identify with Flagsmith.
+  const switchTo = async (next: string) => {
     localStorage.setItem(KEY, next)
     setId(next)
     await flagsmith.identify(next)
   }
-  return { id, reset }
+  return { reset: () => switchTo(crypto.randomUUID()), restore: switchTo }
 }

@@ -5,7 +5,7 @@ import type { Candidate } from './data/types'
 import { useRecruiterId, getRecruiterId } from './hooks/useRecruiterId'
 import { FragmentedProfile } from './components/FragmentedProfile'
 import { UnifiedProfile } from './components/UnifiedProfile'
-import { resetTracked, track } from './track'
+import { pauseTracking, resetTracked, track } from './track'
 import { AccountFetcherModal, fetchCandidate } from './components/AccountFetcherModal'
 import { LAST_KEY, NAME_RE, loadProfile, ownsProfile, saveProfile } from './profileStore'
 
@@ -19,7 +19,7 @@ const nameFromUrl = () => {
 }
 const writeUrl = (name: string) => history.replaceState(null, '', name ? `/${name}` : '/')
 
-function Shell({ variant, reset }: { variant: string | null; reset: () => void }) {
+function Shell({ variant, reset, restore }: { variant: string | null; reset: () => void; restore: (id: string) => void }) {
   const [profile, setProfile] = useState(() => nameFromUrl() || localStorage.getItem(LAST_KEY) || '')
   const [accounts, setAccounts] = useState<string[]>([])
   const [candidate, setCandidate] = useState<Candidate | null>(null)
@@ -28,6 +28,11 @@ function Shell({ variant, reset }: { variant: string | null; reset: () => void }
   const [error, setError] = useState('')
   const [copied, setCopied] = useState(false)
   const canEdit = !profile || ownsProfile(profile)
+  // "Simulate new visitor" switches the owner into visitor mode (real assignment, counted) until reload.
+  const [simulating, setSimulating] = useState(false)
+  const [originalId] = useState(getRecruiterId) // the id to return to after simulating
+  const isOwner = !!profile && canEdit && !simulating
+  useEffect(() => pauseTracking(isOwner), [isOwner])
 
   // Load the profile named in the URL (or the last one used on this browser).
   useEffect(() => {
@@ -64,8 +69,13 @@ function Shell({ variant, reset }: { variant: string | null; reset: () => void }
         <div className="max-w-5xl mx-auto px-6 min-h-14 py-2 flex flex-wrap items-center gap-x-4 gap-y-2">
           <span className="flex items-center gap-2 font-semibold text-lg"><span className="w-3 h-3 rounded-[3px] bg-[#39d353]" />UniGit</span>
           <div className="ml-auto flex flex-wrap items-center gap-3 text-sm">
+            {ENV_KEY && simulating && (
+              <button className={`${btn} border border-[#238636] text-[#7ee787] hover:bg-[#238636]/15`} onClick={() => { setSimulating(false); resetTracked(); restore(originalId) }}>
+                {canEdit ? '← Back to my profile' : '← Back to my layout'}
+              </button>
+            )}
             {ENV_KEY && (
-              <button className={`${btn} border border-[#30363d] text-[#e6edf3] hover:bg-[#161b22]`} title="Get a new anonymous ID and be assigned a layout again" onClick={() => { resetTracked(); reset() }}>
+              <button className={`${btn} border border-[#30363d] text-[#e6edf3] hover:bg-[#161b22]`} title="Get a new anonymous ID and be assigned a layout again" onClick={() => { setSimulating(true); resetTracked(); reset() }}>
                 ↻ Simulate new visitor
               </button>
             )}
@@ -89,7 +99,7 @@ function Shell({ variant, reset }: { variant: string | null; reset: () => void }
             <p className="mt-2 text-[#8b949e]">Choose a profile name and add your GitHub profile links to merge every account into one contribution graph.</p>
             <button className={`mt-6 ${btn} bg-[#238636] hover:bg-[#2ea043] text-white`} onClick={() => { setError(''); setFetching(true) }}>Create your profile</button>
           </div>
-        ) : variant === null || variant === 'unified_heatmap' ? (
+        ) : isOwner || variant === null || variant === 'unified_heatmap' ? (
           <UnifiedProfile key={accounts.join()} name={profile} candidate={candidate} onRemove={canEdit && accounts.length > 1 ? remove : undefined} />
         ) : (
           <FragmentedProfile candidate={candidate} />
@@ -108,17 +118,17 @@ function Shell({ variant, reset }: { variant: string | null; reset: () => void }
 }
 
 // useExperiment logs the exposure and returns the flag in one step.
-function WithFlag({ reset }: { reset: () => void }) {
+function WithFlag({ reset, restore }: { reset: () => void; restore: (id: string) => void }) {
   const flag = useExperiment(FLAG)
-  return <Shell variant={flag?.value != null ? String(flag.value) : null} reset={reset} />
+  return <Shell variant={flag?.value != null ? String(flag.value) : null} reset={reset} restore={restore} />
 }
 
 export default function App() {
-  const { reset } = useRecruiterId()
-  if (!ENV_KEY) return <Shell variant={null} reset={reset} />
+  const { reset, restore } = useRecruiterId()
+  if (!ENV_KEY) return <Shell variant={null} reset={reset} restore={restore} />
   return (
     <FlagsmithProvider flagsmith={flagsmith} options={{ environmentID: ENV_KEY, identity: getRecruiterId(), enableEvents: true }}>
-      <WithFlag reset={reset} />
+      <WithFlag reset={reset} restore={restore} />
     </FlagsmithProvider>
   )
 }
