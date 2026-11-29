@@ -5,3 +5,5 @@ dist
 .claude
 .env*.local
 .claude
+.vercel
+.env*
