@@ -5,7 +5,7 @@ import type { Candidate } from './data/types'
 import { useRecruiterId, getRecruiterId } from './hooks/useRecruiterId'
 import { FragmentedProfile } from './components/FragmentedProfile'
 import { UnifiedProfile } from './components/UnifiedProfile'
-import { TelemetryDrawer, logEvent } from './components/TelemetryDrawer'
+import { TelemetryDrawer, logEvent, resetTracked, track } from './components/TelemetryDrawer'
 import { AccountFetcherModal, fetchCandidate } from './components/AccountFetcherModal'
 import { LAST_KEY, NAME_RE, loadProfile, ownsProfile, saveProfile } from './profileStore'
 
@@ -62,9 +62,9 @@ function Shell({ variant, id, reset }: { variant: string | null; id: string; res
         <div className="max-w-5xl mx-auto px-6 h-14 flex items-center gap-4">
           <span className="flex items-center gap-2 font-semibold text-lg"><span className="w-3 h-3 rounded-[3px] bg-[#39d353]" />UniGit</span>
           <div className="ml-auto flex items-center gap-4 text-sm">
-            {ENV_KEY && <button className="text-[#8b949e] hover:text-white" onClick={reset}>Simulate new visitor</button>}
+            {ENV_KEY && <button className="text-[#8b949e] hover:text-white" onClick={() => { resetTracked(); reset() }}>Simulate new visitor</button>}
             {candidate && (
-              <button className={`${btn} border border-[#30363d] text-[#e6edf3] hover:bg-[#161b22]`} onClick={() => { navigator.clipboard.writeText(location.href); setCopied(true); setTimeout(() => setCopied(false), 1500) }}>
+              <button className={`${btn} border border-[#30363d] text-[#e6edf3] hover:bg-[#161b22]`} onClick={() => { track('link_copied'); navigator.clipboard.writeText(location.href); setCopied(true); setTimeout(() => setCopied(false), 1500) }}>
                 {copied ? 'Link copied ✓' : 'Copy profile link'}
               </button>
             )}
@@ -82,10 +82,10 @@ function Shell({ variant, id, reset }: { variant: string | null; id: string; res
             <p className="mt-2 text-[#8b949e]">Choose a profile name and add your GitHub profile links to merge every account into one contribution graph.</p>
             <button className={`mt-6 ${btn} bg-[#238636] hover:bg-[#2ea043] text-white`} onClick={() => { setError(''); setFetching(true) }}>Create your profile</button>
           </div>
-        ) : variant === 'fragmented_profile' ? (
-          <FragmentedProfile candidate={candidate} />
-        ) : (
+        ) : variant === null || variant === 'unified_heatmap' ? (
           <UnifiedProfile key={accounts.join()} name={profile} candidate={candidate} onRemove={canEdit && accounts.length > 1 ? remove : undefined} />
+        ) : (
+          <FragmentedProfile candidate={candidate} />
         )}
       </main>
       {fetching && (

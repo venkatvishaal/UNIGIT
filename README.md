@@ -14,15 +14,36 @@ npm run dev
 
 Without `VITE_FLAGSMITH_ENV_KEY` the app runs and shows the unified layout (only an explicit `fragmented_profile` flag value shows the single-account layout).
 
-## Flagsmith (optional layout flag)
+## The experiment (Toggle Wars, Track 01)
 
-Flag `github_profile_layout_exp` switches between `fragmented_profile` (one account's graph plus sidebar links) and `unified_heatmap` (merged graph). The telemetry drawer shows the identity and variant. The app sends no conversion events, so there is no experiment metric yet.
+**Hypothesis.** Showing visitors a profile whose heatmap merges all of a developer's GitHub accounts (`unified_heatmap`) will make more of them engage with the contribution graph than showing a single account's sparse graph with links to the others (`fragmented_profile`). Engagement is hovering a day or filtering by account, which happens early in a visit.
 
-Traffic simulator (pipeline check only, engagement rates are hardcoded):
+**Flag.** `github_profile_layout_exp`, multivariate, 50/50: control (the flag's own value, e.g. `control`) shows the single-account layout, variation `unified_heatmap` (with a key, or no exposures are recorded) shows the merged one. The app picks the layout with `useExperiment`, which records the exposure.
+
+**Metrics** (case-sensitive event names):
+
+| Role | Metric | Event | Aggregation | Direction |
+| --- | --- | --- | --- | --- |
+| Primary | Profile Engagement Rate | `profile_engaged` | Occurrence | Higher is better |
+| Secondary | Profile Links Copied | `link_copied` | Occurrence | Higher is better |
+
+`profile_engaged` fires once per visit, on the first heatmap hover or account-pill click. `link_copied` fires when "Copy profile link" is clicked.
+
+**Setup in Flagsmith Cloud.** Enable the Managed Warehouse; create the flag and the two metrics above; create the experiment on the flag with `Profile Engagement Rate` as primary, 100% of visitors, and start it. Put the client key in `VITE_FLAGSMITH_ENV_KEY` (also set it in Vercel and redeploy, since Vite bakes it into the build).
+
+**Traffic.** Real visitors get bucketed by an anonymous id kept in localStorage ("Simulate new visitor" resets it, and the telemetry drawer shows the id, variant and events). To add volume, run the simulator:
 
 ```bash
 FLAGSMITH_SERVER_KEY=... npm run simulate
 ```
+
+It sends 600 identities (`sim_visitor_001`..`600`) through `@flagsmith/nodejs` and calls `close()` to flush events.
+
+> **Caveat:** the simulator uses hardcoded engagement rates (25% vs 45% engaged), so any Bayesian result from its traffic confirms the pipeline works, not a real effect. Say this in the demo.
+
+## Results
+
+_Add the Flagsmith results screenshot here: win probability, lift, credible interval, and exposure split._
 
 ## Profiles and links
 

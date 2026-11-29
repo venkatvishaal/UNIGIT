@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
-    "simulate": "tsx scripts/simulate-traffic.ts"
+    "simulate": "tsx --env-file=.env scripts/simulate-traffic.ts"
   },
   "dependencies": {
     "@flagsmith/flagsmith": "^12.4.0",

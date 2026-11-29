@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef, useState } from 'react'
 import type { Account, Day } from '../data/types'
+import { track } from './TelemetryDrawer'
 
 // GitHub dark-theme contribution look: outlined empty cells, 4 green levels.
 const COLORS = ['transparent', '#0e4429', '#006d32', '#26a641', '#39d353']
@@ -83,6 +84,7 @@ export function HeatmapGrid({ days, accounts, active }: { days: Day[]; accounts:
                       className="rounded-[2px] box-border"
                       style={{ background: COLORS[level(n)], border: n === 0 ? '1px solid rgba(255,255,255,0.55)' : '1px solid rgba(255,255,255,0.08)' }}
                       onMouseEnter={(e) => {
+                        track('profile_engaged', true)
                         const r = e.currentTarget.getBoundingClientRect()
                         setTip({
                           x: r.left + r.width / 2,
